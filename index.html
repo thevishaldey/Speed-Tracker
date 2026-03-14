@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Speed Tracker Pro - Ookla Style</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    colors: {
+                        ookla: {
+                            bg: '#11131e',
+                            card: '#1a1d2e',
+                            cyan: '#06b6d4',
+                            purple: '#a855f7'
+                        }
+                    },
+                    animation: {
+                        'pulse-fast': 'pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    
+    <!-- Chart.js for History Graph -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        body { transition: background-color 0.3s, color 0.3s; }
+        
+        /* Glassmorphism / Sleek Cards */
+        .sleek-card {
+            background: #ffffff;
+            border: 1px solid rgba(0, 0, 0, 0.05);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+            transition: all 0.3s ease;
+        }
+        .dark .sleek-card {
+            background: #1a1d2e;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.3);
+        }
+
+        /* Go Button Animation */
+        .go-button {
+            box-shadow: 0 0 0 0 rgba(6, 182, 212, 0.4);
+            transition: all 0.3s ease;
+        }
+        .go-button:hover {
+            box-shadow: 0 0 20px 0px rgba(6, 182, 212, 0.6);
+            transform: scale(1.05);
+        }
+        .go-button:active {
+            transform: scale(0.95);
+        }
+
+        /* Glowing text accents */
+        .text-glow-cyan { text-shadow: 0 0 15px rgba(6, 182, 212, 0.5); }
+        .text-glow-purple { text-shadow: 0 0 15px rgba(168, 85, 247, 0.5); }
+        
+        /* Metric Card Active States */
+        .active-ping { border-bottom: 2px solid #3b82f6; }
+        .active-dl { border-bottom: 2px solid #06b6d4; }
+        .active-ul { border-bottom: 2px solid #a855f7; }
+    </style>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-900 dark:bg-ookla-bg dark:text-slate-100 font-sans p-4 md:p-6 lg:p-8 selection:bg-cyan-500/30">
+    
+    <div class="max-w-5xl mx-auto space-y-8">
+        
+        <!-- Top Navigation -->
+        <header class="flex justify-between items-center px-2">
+            <div class="flex items-center gap-2 text-cyan-500">
+                <i class="ph-fill ph-gauge text-3xl"></i>
+                <h1 class="text-2xl font-extrabold tracking-tight text-slate-800 dark:text-white uppercase">SpeedTrack</h1>
+            </div>
+            <div class="flex items-center gap-4">
+                <button id="theme-toggle" onclick="toggleTheme()" class="p-2 rounded-full hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors text-slate-600 dark:text-slate-400">
+                    <i class="ph ph-moon text-xl" id="theme-icon"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- Top Metrics Row -->
+        <div class="grid grid-cols-3 gap-4 lg:gap-8">
+            <!-- Ping -->
+            <div id="card-ping" class="sleek-card rounded-2xl p-4 md:p-6 flex flex-col items-center justify-center border-b-2 border-transparent">
+                <div class="flex items-center gap-2 mb-1 text-slate-500 dark:text-slate-400">
+                    <i class="ph-bold ph-arrows-down-up text-blue-500"></i>
+                    <span class="text-xs font-bold uppercase tracking-widest">Ping</span>
+                </div>
+                <div class="flex items-baseline gap-1">
+                    <span id="val-ping" class="text-3xl md:text-4xl font-black">--</span>
+                    <span class="text-sm font-medium text-slate-500">ms</span>
+                </div>
+            </div>
+            
+            <!-- Download -->
+            <div id="card-dl" class="sleek-card rounded-2xl p-4 md:p-6 flex flex-col items-center justify-center border-b-2 border-transparent">
+                <div class="flex items-center gap-2 mb-1 text-slate-500 dark:text-slate-400">
+                    <i class="ph-bold ph-arrow-down text-cyan-500"></i>
+                    <span class="text-xs font-bold uppercase tracking-widest">Download</span>
+                </div>
+                <div class="flex items-baseline gap-1">
+                    <span id="val-dl" class="text-3xl md:text-4xl font-black">--</span>
+                    <span class="text-sm font-medium text-slate-500">Gbps</span>
+                </div>
+            </div>
+
+            <!-- Upload -->
+            <div id="card-ul" class="sleek-card rounded-2xl p-4 md:p-6 flex flex-col items-center justify-center border-b-2 border-transparent">
+                <div class="flex items-center gap-2 mb-1 text-slate-500 dark:text-slate-400">
+                    <i class="ph-bold ph-arrow-up text-purple-500"></i>
+                    <span class="text-xs font-bold uppercase tracking-widest">Upload</span>
+                </div>
+                <div class="flex items-baseline gap-1">
+                    <span id="val-ul" class="text-3xl md:text-4xl font-black">--</span>
+                    <span class="text-sm font-medium text-slate-500">Gbps</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Gauge Stage -->
+        <div class="py-10 flex flex-col items-center justify-center relative">
+            
+            <!-- Bike Meter SVG Gauge -->
+            <div class="relative w-72 h-72 md:w-96 md:h-96 flex items-center justify-center">
+                <svg class="w-full h-full drop-shadow-xl" viewBox="0 0 200 200">
+                    <!-- Rotate the SVG to put the arc gap at the bottom (135 degrees) -->
+                    <g transform="rotate(135, 100, 100)">
+                        <!-- Background Track (Arc length 377, Gap 503) -->
+                        <circle cx="100" cy="100" r="80" fill="none" class="stroke-slate-200 dark:stroke-slate-800" stroke-width="8" stroke-dasharray="377 503" stroke-linecap="round"></circle>
+                        
+                        <!-- Progress Track -->
+                        <!-- Stroke color gets managed by JS (cyan for DL, purple for UL) -->
+                        <circle id="gauge-progress" cx="100" cy="100" r="80" fill="none" class="stroke-cyan-500 transition-all duration-200 ease-out" stroke-width="8" stroke-dasharray="377 503" stroke-dashoffset="377" stroke-linecap="round" style="filter: drop-shadow(0 0 6px rgba(6, 182, 212, 0.4));"></circle>
+                    </g>
+                </svg>
+
+                <!-- Center UI: "GO" Button (Visible Initially) -->
+                <div id="go-btn-container" class="absolute inset-0 flex items-center justify-center z-10">
+                    <button id="start-btn" onclick="runSpeedTest()" class="go-button w-32 h-32 md:w-40 md:h-40 rounded-full border-2 border-cyan-500 text-cyan-500 dark:text-cyan-400 font-black text-3xl md:text-5xl flex items-center justify-center tracking-tighter bg-white dark:bg-ookla-bg">
+                        GO
+                    </button>
+                </div>
+
+                <!-- Center UI: Live Speed (Hidden Initially) -->
+                <div id="live-speed-container" class="absolute inset-0 flex flex-col items-center justify-center opacity-0 scale-90 transition-all duration-300 pointer-events-none z-0">
+                    <div id="live-icon" class="text-cyan-500 mb-2"><i class="ph-bold ph-arrow-down text-3xl animate-bounce"></i></div>
+                    <span id="gauge-value" class="text-5xl md:text-6xl font-black tracking-tighter text-slate-800 dark:text-white">0.00</span>
+                    <span id="gauge-unit" class="text-sm md:text-base font-bold text-slate-500 mt-1 uppercase tracking-widest">Gbps</span>
+                </div>
+            </div>
+
+            <!-- Network Details (Underneath Gauge) -->
+            <div class="mt-8 flex flex-col items-center text-center space-y-1">
+                <div class="flex items-center gap-2 text-slate-800 dark:text-slate-200 font-semibold text-lg">
+                    <i class="ph-fill ph-user-circle"></i>
+                    <span id="isp-name">Detecting ISP...</span>
+                </div>
+                <div class="flex items-center gap-2 text-slate-500 text-sm">
+                    <i class="ph-bold ph-globe"></i>
+                    <span id="ip-address">...</span> • <span id="location">...</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Chart & Table Area -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 pb-10">
+            
+            <!-- Graph Section -->
+            <div class="sleek-card rounded-3xl p-6 flex flex-col min-h-[300px]">
+                <div class="flex items-center gap-2 mb-4 text-slate-700 dark:text-slate-300">
+                    <i class="ph-fill ph-chart-line-up text-xl"></i>
+                    <h2 class="font-bold">Performance Graph</h2>
+                </div>
+                <div class="flex-1 w-full relative">
+                    <canvas id="historyChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Table Section -->
+            <div class="sleek-card rounded-3xl p-6 flex flex-col max-h-[350px]">
+                <div class="flex items-center gap-2 mb-4 text-slate-700 dark:text-slate-300">
+                    <i class="ph-fill ph-clock-counter-clockwise text-xl"></i>
+                    <h2 class="font-bold">Test History</h2>
+                </div>
+                
+                <div id="empty-history" class="text-center my-auto py-8 text-slate-400 dark:text-slate-600">
+                    <i class="ph ph-wind text-4xl mb-2"></i>
+                    <p class="text-sm">Run a test to see your history.</p>
+                </div>
+
+                <div id="history-table-container" class="overflow-y-auto hidden pr-2 custom-scrollbar flex-1">
+                    <table class="w-full text-left text-sm">
+                        <thead class="sticky top-0 bg-white dark:bg-ookla-card z-10">
+                            <tr class="text-slate-400 border-b border-slate-200 dark:border-slate-700/50">
+                                <th class="py-3 font-semibold">Time</th>
+                                <th class="py-3 font-semibold">Ping</th>
+                                <th class="py-3 font-semibold">Down</th>
+                                <th class="py-3 font-semibold">Up</th>
+                            </tr>
+                        </thead>
+                        <tbody id="history-body">
+                            <!-- Rows populated via JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            
+        </div>
+    </div>
+
+    <script>
+        // --- Theme Management ---
+        function toggleTheme() {
+            const htmlClasses = document.documentElement.classList;
+            const icon = document.getElementById('theme-icon');
+            
+            if (htmlClasses.contains('dark')) {
+                htmlClasses.remove('dark');
+                icon.className = "ph-bold ph-sun text-xl";
+                localStorage.setItem('theme', 'light');
+            } else {
+                htmlClasses.add('dark');
+                icon.className = "ph-bold ph-moon text-xl";
+                localStorage.setItem('theme', 'dark');
+            }
+            updateChartTheme();
+        }
+
+        // Initialize Theme
+        if (localStorage.getItem('theme') === 'light' || (!('theme' in localStorage) && !window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            document.documentElement.classList.remove('dark');
+            document.getElementById('theme-icon').className = "ph-bold ph-sun text-xl";
+        } else {
+            document.getElementById('theme-icon').className = "ph-bold ph-moon text-xl";
+        }
+
+        // --- IP & ISP Detection ---
+        async function fetchNetworkInfo() {
+            try {
+                const res = await fetch('https://ipapi.co/json/');
+                const data = await res.json();
+                document.getElementById('isp-name').textContent = data.org || 'Unknown Provider';
+                document.getElementById('ip-address').textContent = data.ip || 'Unknown';
+                document.getElementById('location').textContent = `${data.city}, ${data.country_code}` || 'Unknown';
+            } catch (e) {
+                document.getElementById('isp-name').textContent = 'Detection Failed';
+                document.getElementById('ip-address').textContent = 'N/A';
+                document.getElementById('location').textContent = 'N/A';
+            }
+        }
+        fetchNetworkInfo();
+
+        // --- Chart.js Setup ---
+        let speedChart;
+        function initChart() {
+            const ctx = document.getElementById('historyChart').getContext('2d');
+            const isDark = document.documentElement.classList.contains('dark');
+            const gridColor = isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.05)';
+            const textColor = isDark ? '#64748b' : '#94a3b8';
+
+            speedChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: [], // Timestamps
+                    datasets: [
+                        {
+                            label: 'Download (Gbps)',
+                            borderColor: '#06b6d4', // Cyan
+                            backgroundColor: 'rgba(6, 182, 212, 0.1)',
+                            borderWidth: 3,
+                            tension: 0.4,
+                            fill: true,
+                            data: [],
+                            pointBackgroundColor: '#06b6d4'
+                        },
+                        {
+                            label: 'Upload (Gbps)',
+                            borderColor: '#a855f7', // Purple
+                            backgroundColor: 'rgba(168, 85, 247, 0.1)',
+                            borderWidth: 3,
+                            tension: 0.4,
+                            fill: true,
+                            data: [],
+                            pointBackgroundColor: '#a855f7'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'top', labels: { color: textColor, usePointStyle: true, boxWidth: 8, font: {family: 'Inter', weight: '600'} } } },
+                    scales: {
+                        x: { grid: { color: gridColor, display: false }, ticks: { color: textColor, font: {family: 'Inter'} } },
+                        y: { grid: { color: gridColor }, ticks: { color: textColor, font: {family: 'Inter'} }, beginAtZero: true }
+                    }
+                }
+            });
+        }
+        initChart();
+
+        function updateChartTheme() {
+            if(!speedChart) return;
+            const isDark = document.documentElement.classList.contains('dark');
+            const gridColor = isDark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.05)';
+            const textColor = isDark ? '#64748b' : '#94a3b8';
+            
+            speedChart.options.scales.x.grid.color = gridColor;
+            speedChart.options.scales.x.ticks.color = textColor;
+            speedChart.options.scales.y.grid.color = gridColor;
+            speedChart.options.scales.y.ticks.color = textColor;
+            speedChart.options.plugins.legend.labels.color = textColor;
+            speedChart.update();
+        }
+
+        // --- Bike Meter Gauge Controller ---
+        const ARC_LENGTH = 377; // ~270 degrees of the 502 circumference
+        const gaugeEl = document.getElementById('gauge-progress');
+        const gaugeValEl = document.getElementById('gauge-value');
+        const gaugeUnitEl = document.getElementById('gauge-unit');
+        const liveIcon = document.getElementById('live-icon');
+
+        function setGauge(value, maxScale = 1, mode = 'dl') {
+            // Cap value to maxScale for visual bounds
+            const visualValue = Math.min(Math.max(value, 0), maxScale);
+            const percentage = visualValue / maxScale;
+            // 377 is hidden state, 0 is fully filled
+            const offset = ARC_LENGTH - (percentage * ARC_LENGTH);
+            
+            gaugeEl.style.strokeDashoffset = offset;
+            
+            // Set styles based on mode
+            if (mode === 'dl') {
+                gaugeEl.className = `stroke-cyan-500 transition-all duration-200 ease-out`;
+                gaugeEl.style.filter = "drop-shadow(0 0 8px rgba(6, 182, 212, 0.5))";
+                gaugeValEl.className = "text-5xl md:text-6xl font-black tracking-tighter text-slate-800 dark:text-white text-glow-cyan";
+                liveIcon.innerHTML = '<i class="ph-bold ph-arrow-down text-3xl animate-bounce text-cyan-500"></i>';
+            } else if (mode === 'ul') {
+                gaugeEl.className = `stroke-purple-500 transition-all duration-200 ease-out`;
+                gaugeEl.style.filter = "drop-shadow(0 0 8px rgba(168, 85, 247, 0.5))";
+                gaugeValEl.className = "text-5xl md:text-6xl font-black tracking-tighter text-slate-800 dark:text-white text-glow-purple";
+                liveIcon.innerHTML = '<i class="ph-bold ph-arrow-up text-3xl animate-bounce text-purple-500"></i>';
+            } else {
+                gaugeEl.className = `stroke-blue-500 transition-all duration-200 ease-out`;
+                gaugeEl.style.filter = "drop-shadow(0 0 8px rgba(59, 130, 246, 0.5))";
+                gaugeValEl.className = "text-5xl md:text-6xl font-black tracking-tighter text-slate-800 dark:text-white";
+                liveIcon.innerHTML = '<i class="ph-bold ph-arrows-down-up text-3xl animate-pulse text-blue-500"></i>';
+            }
+
+            // Update text
+            gaugeValEl.textContent = value % 1 !== 0 ? value.toFixed(2) : value;
+        }
+
+        function resetGauge() {
+            gaugeEl.style.strokeDashoffset = ARC_LENGTH;
+            gaugeEl.className = `stroke-slate-300 dark:stroke-slate-700 transition-all duration-500`;
+            gaugeEl.style.filter = "none";
+            gaugeValEl.textContent = '0.00';
+            gaugeValEl.className = "text-5xl md:text-6xl font-black tracking-tighter text-slate-800 dark:text-white";
+        }
+
+        // --- Speed Testing Logic ---
+        let isTesting = false;
+
+        async function runSpeedTest() {
+            if (isTesting) return;
+            isTesting = true;
+
+            // UI Reset
+            document.getElementById('val-ping').innerText = '--';
+            document.getElementById('val-dl').innerText = '--';
+            document.getElementById('val-ul').innerText = '--';
+            
+            const goBtnContainer = document.getElementById('go-btn-container');
+            const liveSpeedContainer = document.getElementById('live-speed-container');
+            const startBtn = document.getElementById('start-btn');
+
+            // Crossfade Center UI
+            goBtnContainer.style.opacity = '0';
+            goBtnContainer.style.transform = 'scale(0.8)';
+            goBtnContainer.style.pointerEvents = 'none';
+            
+            setTimeout(() => {
+                liveSpeedContainer.style.opacity = '1';
+                liveSpeedContainer.style.transform = 'scale(1)';
+            }, 300);
+
+            let finalPing = 0, finalDl = 0, finalUl = 0;
+
+            try {
+                // 1. Ping Test
+                const cardPing = document.getElementById('card-ping');
+                cardPing.classList.add('active-ping');
+                gaugeUnitEl.textContent = 'ms';
+                setGauge(0, 200, 'ping');
+                
+                let start = performance.now();
+                const pingRes = await fetch('https://httpbin.org/get', { cache: 'no-store' });
+                if (!pingRes.ok) throw new Error("Ping failed");
+                finalPing = Math.round(performance.now() - start);
+                
+                document.getElementById('val-ping').innerText = finalPing;
+                setGauge(finalPing, 200, 'ping');
+                await new Promise(r => setTimeout(r, 800)); // Pause for effect
+                cardPing.classList.remove('active-ping');
+
+                // 2. Download Test (Real-time with streams)
+                // Downsized payload to 5MB to prevent httpbin rate limit/502 errors
+                const cardDl = document.getElementById('card-dl');
+                cardDl.classList.add('active-dl');
+                gaugeUnitEl.textContent = 'Gbps';
+                setGauge(0, 1, 'dl');
+                
+                start = performance.now();
+                const dlRes = await fetch('https://httpbin.org/bytes/5000000', { cache: 'no-store' }); 
+                if (!dlRes.ok) throw new Error("Download failed");
+                const reader = dlRes.body.getReader();
+                let received = 0;
+                
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+                    received += value.length;
+                    
+                    const timeElapsed = (performance.now() - start) / 1000;
+                    if(timeElapsed > 0.05) { // Lower threshold for fast updates
+                        const currentGbps = ((received * 8) / timeElapsed / 1000000000);
+                        setGauge(currentGbps, 1, 'dl');
+                        document.getElementById('val-dl').innerText = currentGbps.toFixed(2);
+                        finalDl = currentGbps; 
+                    }
+                }
+                
+                // Absolute Final Check (Fixes bug where ultra-fast connections finish before 0.05s)
+                const dlTotalTime = (performance.now() - start) / 1000;
+                if (dlTotalTime > 0) {
+                    finalDl = ((received * 8) / dlTotalTime / 1000000000);
+                    setGauge(finalDl, 1, 'dl');
+                    document.getElementById('val-dl').innerText = finalDl.toFixed(2);
+                }
+
+                cardDl.classList.remove('active-dl');
+                await new Promise(r => setTimeout(r, 500));
+
+                // 3. Upload Test (Using XHR for real upload progress)
+                // Downsized to 2MB to prevent payload too large (413) errors on httpbin
+                const cardUl = document.getElementById('card-ul');
+                cardUl.classList.add('active-ul');
+                gaugeUnitEl.textContent = 'Gbps';
+                setGauge(0, 1, 'ul');
+                
+                finalUl = await new Promise((resolve, reject) => {
+                    const xhr = new XMLHttpRequest();
+                    const payload = new Uint8Array(2000000); // 2MB payload
+                    const ulStart = performance.now();
+                    let lastSpeed = 0;
+
+                    xhr.upload.onprogress = (e) => {
+                        const timeElapsed = (performance.now() - ulStart) / 1000;
+                        if(timeElapsed > 0.05) {
+                            lastSpeed = ((e.loaded * 8) / timeElapsed / 1000000000);
+                            setGauge(lastSpeed, 1, 'ul');
+                            document.getElementById('val-ul').innerText = lastSpeed.toFixed(2);
+                        }
+                    };
+                    
+                    xhr.onload = () => {
+                        // Absolute Final Check
+                        const totalTime = (performance.now() - ulStart) / 1000;
+                        lastSpeed = ((payload.length * 8) / totalTime / 1000000000);
+                        setGauge(lastSpeed, 1, 'ul');
+                        document.getElementById('val-ul').innerText = lastSpeed.toFixed(2);
+                        resolve(lastSpeed);
+                    };
+                    
+                    xhr.onerror = () => reject(new Error("Upload failed"));
+                    xhr.open('POST', 'https://httpbin.org/post');
+                    xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+                    xhr.send(payload);
+                });
+                
+                cardUl.classList.remove('active-ul');
+                addToHistory(finalPing, finalDl.toFixed(2), finalUl.toFixed(2));
+
+            } catch (err) {
+                console.error(err);
+                alert("An error occurred. Network test endpoints might be unavailable or blocking requests.");
+            }
+
+            // Restore UI
+            setTimeout(() => {
+                resetGauge();
+                liveSpeedContainer.style.opacity = '0';
+                liveSpeedContainer.style.transform = 'scale(0.8)';
+                
+                setTimeout(() => {
+                    startBtn.innerText = "AGAIN";
+                    startBtn.classList.add('text-2xl');
+                    goBtnContainer.style.opacity = '1';
+                    goBtnContainer.style.transform = 'scale(1)';
+                    goBtnContainer.style.pointerEvents = 'auto';
+                    isTesting = false;
+                }, 300);
+                
+                document.getElementById('card-ping').classList.remove('active-ping');
+                document.getElementById('card-dl').classList.remove('active-dl');
+                document.getElementById('card-ul').classList.remove('active-ul');
+            }, 1000);
+        }
+
+        // --- History & Chart Updating ---
+        function addToHistory(ping, dl, ul) {
+            document.getElementById('empty-history').style.display = 'none';
+            document.getElementById('history-table-container').style.display = 'block';
+
+            const timeString = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            
+            // Update Table
+            const tbody = document.getElementById('history-body');
+            const tr = document.createElement('tr');
+            tr.className = "border-b border-slate-100 dark:border-slate-700/50 hover:bg-slate-50 dark:hover:bg-white/5 transition-colors";
+            tr.innerHTML = `
+                <td class="py-3 text-slate-500 dark:text-slate-400">${timeString}</td>
+                <td class="py-3 font-semibold text-slate-700 dark:text-slate-300">${ping} <span class="text-xs font-normal text-slate-400">ms</span></td>
+                <td class="py-3 font-bold text-cyan-600 dark:text-cyan-400">${dl} <span class="text-xs font-normal text-slate-400">G</span></td>
+                <td class="py-3 font-bold text-purple-600 dark:text-purple-400">${ul} <span class="text-xs font-normal text-slate-400">G</span></td>
+            `;
+            tbody.insertBefore(tr, tbody.firstChild);
+
+            // Update Chart
+            speedChart.data.labels.push(timeString);
+            speedChart.data.datasets[0].data.push(dl); // Download
+            speedChart.data.datasets[1].data.push(ul); // Upload
+            
+            if (speedChart.data.labels.length > 8) {
+                speedChart.data.labels.shift();
+                speedChart.data.datasets[0].data.shift();
+                speedChart.data.datasets[1].data.shift();
+            }
+            speedChart.update();
+        }
+    </script>
+</body>
+</html>
